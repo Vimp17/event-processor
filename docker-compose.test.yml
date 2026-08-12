@@ -1,0 +1,19 @@
+services:
+  tests:
+    build: .
+    command: pytest -v
+    environment:
+      DATABASE_URL: "sqlite:///:memory:"
+      ADVANTAGE_BASE_URL: "http://mock-advantage:8010"
+      ADVANTAGE_TOKEN: "test-token"
+      ADVANTAGE_CLICK_PATH: "/api/v3/click/"
+      PAYOUT_CURRENCY: "USD"
+      CLICK_SPEND_CURRENCY: "USD"
+    depends_on:
+      - mock-advantage
+
+  mock-advantage:
+    build: .
+    command: "python -m uvicorn mock_advantage.main:app --host 0.0.0.0 --port 8010"
+    environment:
+      MOCK_INITIAL_FAILURES: "0"

@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   db:
     image: postgres:16
@@ -30,7 +28,7 @@ services:
   api:
     build: .
     restart: unless-stopped
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    command: python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
     environment:
       DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/event_processor
       ADVANTAGE_BASE_URL: ${ADVANTAGE_BASE_URL:-http://mock-advantage:8010}

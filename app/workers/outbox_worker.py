@@ -6,8 +6,8 @@ from sqlalchemy import select, update
 
 from app.clients.advantage_client import AdvantageClient
 from app.config import settings
-from app.database import SessionLocal
-from app.models import Outbox
+from app.database import SessionLocal, Base, engine
+from app.models import Click, Payment, Outbox
 from app.utils import utcnow
 
 
@@ -156,6 +156,7 @@ def finalize_error(
 
 
 def run() -> None:
+    Base.metadata.create_all(bind=engine)
     logger.info("Outbox worker started")
 
     while True:

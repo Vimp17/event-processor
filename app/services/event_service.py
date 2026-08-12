@@ -11,14 +11,15 @@ from app.utils import utcnow, ensure_utc
 def acquire_clid_lock(session: Session, clid: str) -> None:
     """
     PostgreSQL advisory lock для обработки событий по конкретному clid.
-
-    Это уменьшает риск гонки, когда клик и покупка по одному clid
-    приходят почти одновременно.
+    В SQLite (для тестов) блокировка не требуется, так как тесты идут в один поток.
     """
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtext(:clid))"),
-        {"clid": clid},
-    )
+    dialect_name = session.get_bind().dialect.name
+    
+    if dialect_name == "postgresql":
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:clid))"),
+            {"clid": clid},
+        )
 
 
 def build_advantage_payload(click: Click, payment: Payment) -> dict:
