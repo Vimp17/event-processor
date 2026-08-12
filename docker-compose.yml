@@ -1,0 +1,77 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: event_processor
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d event_processor"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mock-advantage:
+    build: .
+    restart: unless-stopped
+    command: uvicorn mock_advantage.main:app --host 0.0.0.0 --port 8010
+    environment:
+      MOCK_INITIAL_FAILURES: ${MOCK_INITIAL_FAILURES:-0}
+    ports:
+      - "9000:8010"
+
+  api:
+    build: .
+    restart: unless-stopped
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/event_processor
+      ADVANTAGE_BASE_URL: ${ADVANTAGE_BASE_URL:-http://mock-advantage:8010}
+      ADVANTAGE_TOKEN: ${ADVANTAGE_TOKEN:-test-token}
+      ADVANTAGE_CLICK_PATH: ${ADVANTAGE_CLICK_PATH:-/api/v3/click/}
+      PAYOUT_CURRENCY: ${PAYOUT_CURRENCY:-USD}
+      CLICK_SPEND_CURRENCY: ${CLICK_SPEND_CURRENCY:-USD}
+      OUTBOX_WORKER_INTERVAL_SECONDS: ${OUTBOX_WORKER_INTERVAL_SECONDS:-1}
+      OUTBOX_BATCH_SIZE: ${OUTBOX_BATCH_SIZE:-100}
+      OUTBOX_PROCESSING_TIMEOUT_MINUTES: ${OUTBOX_PROCESSING_TIMEOUT_MINUTES:-5}
+      OUTBOX_MAX_RETRY_DELAY_SECONDS: ${OUTBOX_MAX_RETRY_DELAY_SECONDS:-3600}
+      HTTP_TIMEOUT_SECONDS: ${HTTP_TIMEOUT_SECONDS:-10}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      mock-advantage:
+        condition: service_started
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: python -m app.workers.outbox_worker
+    environment:
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/event_processor
+      ADVANTAGE_BASE_URL: ${ADVANTAGE_BASE_URL:-http://mock-advantage:8010}
+      ADVANTAGE_TOKEN: ${ADVANTAGE_TOKEN:-test-token}
+      ADVANTAGE_CLICK_PATH: ${ADVANTAGE_CLICK_PATH:-/api/v3/click/}
+      PAYOUT_CURRENCY: ${PAYOUT_CURRENCY:-USD}
+      CLICK_SPEND_CURRENCY: ${CLICK_SPEND_CURRENCY:-USD}
+      OUTBOX_WORKER_INTERVAL_SECONDS: ${OUTBOX_WORKER_INTERVAL_SECONDS:-1}
+      OUTBOX_BATCH_SIZE: ${OUTBOX_BATCH_SIZE:-100}
+      OUTBOX_PROCESSING_TIMEOUT_MINUTES: ${OUTBOX_PROCESSING_TIMEOUT_MINUTES:-5}
+      OUTBOX_MAX_RETRY_DELAY_SECONDS: ${OUTBOX_MAX_RETRY_DELAY_SECONDS:-3600}
+      HTTP_TIMEOUT_SECONDS: ${HTTP_TIMEOUT_SECONDS:-10}
+    depends_on:
+      db:
+        condition: service_healthy
+      mock-advantage:
+        condition: service_started
+
+volumes:
+  pg_data:
